@@ -63,6 +63,21 @@
         font-size: 1rem;
       }
 
+      .simulation__title-group,
+      .dialog__title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .dialog__title {
+        justify-content: space-between;
+      }
+
+      .dialog__title h2 {
+        margin: 0;
+      }
+
       .simulation__indicators {
         display: flex;
         flex-wrap: wrap;
@@ -165,6 +180,46 @@
         accent-color: #fff;
       }
 
+      .dialog {
+        width: min(460px, calc(100% - 32px));
+        max-height: min(80vh, 640px);
+        overflow: auto;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 20px;
+        padding: 24px;
+        background: #202124;
+        color: #f4f4f5;
+        box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
+      }
+
+      .dialog::backdrop {
+        background: rgba(0, 0, 0, 0.72);
+        backdrop-filter: blur(3px);
+      }
+
+      .dialog h2 {
+        margin: 0 0 16px;
+        font-size: 1.2rem;
+      }
+
+      .dialog p,
+      .dialog li {
+        color: #d4d4d8;
+        line-height: 1.55;
+      }
+
+      .dialog ul {
+        display: grid;
+        gap: 8px;
+        padding-left: 22px;
+      }
+
+      .dialog__actions {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 20px;
+      }
+
       .buttons {
         display: flex;
         flex: 0 1 auto;
@@ -246,11 +301,12 @@
     <main>
       <section class="simulation" aria-labelledby="simulation-title">
         <div class="simulation__header">
-          <h2 id="simulation-title">Navegación autónoma · A → B</h2>
+          <div class="simulation__title-group">
+            <button id="rules-button" type="button" aria-haspopup="dialog" aria-controls="rules-dialog">Reglas</button>
+            <h2 id="simulation-title">Navegación autónoma · A → B</h2>
+          </div>
           <div class="simulation__indicators">
-            <span class="throughput">Actual: <output id="arrival-rate">0 ítems/s</output></span>
             <span class="throughput">Media móvil (15 s): <output id="arrival-average">0 ítems/s</output></span>
-            <span class="throughput">Máximo: <output id="arrival-maximum">0 ítems/s</output></span>
             <span class="status" id="status" role="status" aria-live="polite" data-running="false">
               En pausa
             </span>
@@ -309,6 +365,22 @@
       </section> 
     </main>
 
+    <dialog class="dialog" id="rules-dialog" aria-labelledby="rules-title">
+      <h2 id="rules-title">Reglas de la simulación</h2>
+      <p>Los ítems azules salen desde A y navegan continuamente hasta B.</p>
+      <ul>
+        <li>Los ítems aparecen progresivamente según el número configurado.</li>
+        <li>Al llegar a B, cada ítem vuelve a A para iniciar otro recorrido.</li>
+        <li>Los ítems esquivan los obstáculos y procuran mantener distancia entre sí.</li>
+        <li>Los obstáculos no se solapan; puedes arrastrarlos para cambiar su posición.</li>
+        <li>Al aumentar el número de obstáculos se añaden nuevos; al reducirlo se quitan primero los últimos creados.</li>
+        <li>La media móvil muestra las llegadas a B por segundo durante los últimos 15 segundos.</li>
+      </ul>
+      <div class="dialog__actions">
+        <button type="button" data-close-dialog>Cerrar</button>
+      </div>
+    </dialog>
+
     <script>
       const canvas = document.querySelector("#simulation-canvas");
       const context = canvas.getContext("2d");
@@ -322,10 +394,10 @@
       const agentCountValue = document.querySelector("#agent-count-value");
       const toggleButton = document.querySelector("#toggle-button");
       const resetButton = document.querySelector("#reset-button");
+      const rulesButton = document.querySelector("#rules-button");
+      const rulesDialog = document.querySelector("#rules-dialog");
       const status = document.querySelector("#status");
-      const arrivalRateValue = document.querySelector("#arrival-rate");
       const arrivalAverageValue = document.querySelector("#arrival-average");
-      const arrivalMaximumValue = document.querySelector("#arrival-maximum");
 
       let width = 0;
       let height = 0;
@@ -337,7 +409,6 @@
       let spawnElapsed = 0;
       let simulationElapsed = 0;
       let arrivalTimes = [];
-      let maximumArrivalRate = 0;
       let running = false;
       let lastFrame = 0;
       const spawnInterval = 0.35;
@@ -729,13 +800,9 @@
           resolveEnvironmentCollisions(agent, radius);
         }
         arrivalTimes = arrivalTimes.filter(time => simulationElapsed - time < 15);
-        const currentRate = arrivalTimes.filter(time => simulationElapsed - time < 1).length;
         const averageWindow = Math.min(simulationElapsed, 15);
         const averageRate = averageWindow > 0 ? arrivalTimes.length / averageWindow : 0;
-        maximumArrivalRate = Math.max(maximumArrivalRate, currentRate);
-        arrivalRateValue.value = `${currentRate} ítems/s`;
         arrivalAverageValue.value = `${averageRate.toFixed(1)} ítems/s`;
-        arrivalMaximumValue.value = `${maximumArrivalRate} ítems/s`;
         for (let pass = 0; pass < 4; pass += 1) {
           resolveAgentCollisions(radius);
           for (const agent of agents) {
@@ -895,10 +962,11 @@
         createAgents();
         simulationElapsed = 0;
         arrivalTimes = [];
-        maximumArrivalRate = 0;
-        arrivalRateValue.value = "0 ítems/s";
         arrivalAverageValue.value = "0.0 ítems/s";
-        arrivalMaximumValue.value = "0 ítems/s";
+      });
+      rulesButton.addEventListener("click", () => rulesDialog.showModal());
+      document.querySelectorAll("[data-close-dialog]").forEach(button => {
+        button.addEventListener("click", () => rulesDialog.close());
       });
       window.addEventListener("resize", resizeCanvas);
 
@@ -906,5 +974,43 @@
       agentCountValue.value = agentCountInput.value;
       resizeCanvas();
     </script>
-  </body>
+  <!-- Code injected by live-server -->
+<script>
+	// <![CDATA[  <-- For SVG support
+	if ('WebSocket' in window) {
+		(function () {
+			function refreshCSS() {
+				var sheets = [].slice.call(document.getElementsByTagName("link"));
+				var head = document.getElementsByTagName("head")[0];
+				for (var i = 0; i < sheets.length; ++i) {
+					var elem = sheets[i];
+					var parent = elem.parentElement || head;
+					parent.removeChild(elem);
+					var rel = elem.rel;
+					if (elem.href && typeof rel != "string" || rel.length == 0 || rel.toLowerCase() == "stylesheet") {
+						var url = elem.href.replace(/(&|\?)_cacheOverride=\d+/, '');
+						elem.href = url + (url.indexOf('?') >= 0 ? '&' : '?') + '_cacheOverride=' + (new Date().valueOf());
+					}
+					parent.appendChild(elem);
+				}
+			}
+			var protocol = window.location.protocol === 'http:' ? 'ws://' : 'wss://';
+			var address = protocol + window.location.host + window.location.pathname + '/ws';
+			var socket = new WebSocket(address);
+			socket.onmessage = function (msg) {
+				if (msg.data == 'reload') window.location.reload();
+				else if (msg.data == 'refreshcss') refreshCSS();
+			};
+			if (sessionStorage && !sessionStorage.getItem('IsThisFirstTime_Log_From_LiveServer')) {
+				console.log('Live reload enabled.');
+				sessionStorage.setItem('IsThisFirstTime_Log_From_LiveServer', true);
+			}
+		})();
+	}
+	else {
+		console.error('Upgrade your browser. This Browser is NOT supported WebSocket for Live-Reloading.');
+	}
+	// ]]>
+</script>
+</body>
 </html>

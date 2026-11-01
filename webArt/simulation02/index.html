@@ -64,6 +64,53 @@
         font-size: 1rem;
       }
 
+      .simulation__title-group,
+      .dialog__title {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .dialog {
+        width: min(460px, calc(100% - 32px));
+        max-height: min(80vh, 640px);
+        overflow: auto;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 20px;
+        padding: 24px;
+        background: #202124;
+        color: #f4f4f5;
+        box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
+      }
+
+      .dialog::backdrop {
+        background: rgba(0, 0, 0, 0.72);
+        backdrop-filter: blur(3px);
+      }
+
+      .dialog h2 {
+        margin: 0 0 16px;
+        font-size: 1.2rem;
+      }
+
+      .dialog p,
+      .dialog li {
+        color: #d4d4d8;
+        line-height: 1.55;
+      }
+
+      .dialog ul {
+        display: grid;
+        gap: 8px;
+        padding-left: 22px;
+      }
+
+      .dialog__actions {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 20px;
+      }
+
       .simulation__indicators {
         display: flex;
         flex-wrap: wrap;
@@ -72,6 +119,7 @@
         gap: 10px;
       }
 
+      .timer,
       .status {
         display: inline-flex;
         align-items: center;
@@ -83,6 +131,11 @@
         font-size: 0.9rem;
         letter-spacing: 0.03em;
         box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+      }
+
+      .timer {
+        color: #fff;
+        font-variant-numeric: tabular-nums;
       }
 
       .status::before {
@@ -237,8 +290,12 @@
     <main>
       <section class="simulation" aria-labelledby="simulation-title">
         <div class="simulation__header">
-          <h2 id="simulation-title">Gravedad y atracción entre cuerpos</h2>
+          <div class="simulation__title-group">  
+            <button id="rules-button" type="button" aria-haspopup="dialog" aria-controls="rules-dialog">Reglas</button>
+            <h2 id="simulation-title">Gravedad y atracción entre cuerpos</h2>
+          </div>
           <div class="simulation__indicators">
+            <span class="timer" id="simulation-time" role="timer" aria-label="Tiempo de simulación">00:00:00</span>
             <span class="status" id="status" role="status" aria-live="polite" data-running="false">En pausa</span>
           </div>
         </div>
@@ -281,6 +338,23 @@
       </section>
     </main>
 
+    <dialog class="dialog" id="rules-dialog" aria-labelledby="rules-title">
+      <h2 id="rules-title">Reglas de la simulación</h2>
+      <ul>
+        <li>Los cuerpos se atraen entre sí mediante gravedad, fijada al 100%.</li>
+        <li>La simulación comienza con 3 cuerpos: el primero tiene 15 px de radio y los demás 10 px. Los cuerpos creados manualmente tienen 10 px de radio.</li>
+        <li>El control permite ajustar la cantidad entre 1 y 10 cuerpos.</li>
+        <li>Para crear un cuerpo, pulsa en un espacio vacío, arrastra para indicar su dirección y suelta. Su velocidad inicial es de 100 px/s.</li>
+        <li>Arrastra un cuerpo existente para moverlo.</li>
+        <li>Cuando dos centros coinciden, los cuerpos se fusionan: sus masas se suman, se conserva el tamaño del cuerpo resultante y su estela comienza de nuevo.</li>
+        <li>La velocidad del tiempo se puede ajustar entre 1× y 10×; el cronómetro avanza a la misma velocidad y se detiene al pausar.</li>
+        <li>La cámara encuadra los cuerpos periódicamente; el mundo se amplía un 10% si alcanzan el borde. Usa la rueda del ratón para acercar o alejar y Reiniciar para recuperar el encuadre inicial.</li>
+      </ul>
+      <div class="dialog__actions">
+        <button type="button" data-close-dialog>Cerrar</button>
+      </div>
+    </dialog>
+
     <script>
       const canvas = document.querySelector("#simulation-canvas");
       const context = canvas.getContext("2d");
@@ -290,6 +364,9 @@
       const timeScaleValue = document.querySelector("#time-scale-value");
       const toggleButton = document.querySelector("#toggle-button");
       const resetButton = document.querySelector("#reset-button");
+      const rulesButton = document.querySelector("#rules-button");
+      const rulesDialog = document.querySelector("#rules-dialog");
+      const simulationTime = document.querySelector("#simulation-time");
       const status = document.querySelector("#status");
 
       const gravitationalConstant = 1200;
@@ -310,11 +387,26 @@
       let bodies = [];
       let running = false;
       let lastFrame = 0;
+      let elapsedTime = 0;
       let draggedBody = null;
       let creationGesture = null;
 
       function clamp(value, min, max) {
         return Math.max(min, Math.min(max, value));
+      }
+
+      function formatTime(milliseconds) {
+        const totalSeconds = Math.floor(milliseconds / 1000);
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+        return [hours, minutes, seconds]
+          .map(value => String(value).padStart(2, "0"))
+          .join(":");
+      }
+
+      function updateTimer() {
+        simulationTime.textContent = formatTime(elapsedTime);
       }
 
       function getRadius() {
@@ -702,7 +794,10 @@
           ? Math.min((timestamp - lastFrame) / 1000, 0.04)
           : 0;
         lastFrame = timestamp;
-        updateSimulation(deltaTime * Number(timeScaleInput.value));
+        const timeScale = Number(timeScaleInput.value);
+        updateSimulation(deltaTime * timeScale);
+        elapsedTime += deltaTime * timeScale * 1000;
+        updateTimer();
         updateCamera(deltaTime);
         drawSimulation();
         requestAnimationFrame(animate);
@@ -864,8 +959,14 @@
         drawSimulation();
       });
       toggleButton.addEventListener("click", () => setRunning(!running));
+      rulesButton.addEventListener("click", () => rulesDialog.showModal());
+      document.querySelectorAll("[data-close-dialog]").forEach(button => {
+        button.addEventListener("click", () => rulesDialog.close());
+      });
       resetButton.addEventListener("click", () => {
         setRunning(false);
+        elapsedTime = 0;
+        updateTimer();
         width = viewWidth;
         height = viewHeight;
         createBodies();
