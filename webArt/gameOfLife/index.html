@@ -14,7 +14,7 @@
               user-select: none; 
       -webkit-tap-highlight-color: transparent; 
     } 
-		canvas{
+		#game-canvas{
       position: absolute;
       top: 0;
       left: 0; 
@@ -62,22 +62,155 @@
       }
     }
     #display{
-      padding: 5px;
-      margin: 2px;
-      position: absolute;
-      top: 0;
-      right: 0; 
-			background-color: #DDD;
+      padding: 8px;
+      margin-bottom: 16px;
+      border-radius: 4px;
+      background-color: #FFF;
       color: #333;
-      z-index: 1; 
-      font-size: 1.5em;  
-      border-radius: 5px;
-      opacity: 1;
-      transition: 0.25s;
+      font: inherit;
+      font-size: 1.1em;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      text-align: right;
 		}
-    #display:hover{  
-      opacity: 0.25;
-		}
+    #rules-button:focus-visible{
+      outline: 3px solid #4b9fff;
+      outline-offset: -3px;
+    }
+    #rules-modal{
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background-color: rgba(0, 0, 0, 0.7);
+    }
+    #rules-modal[hidden]{
+      display: none;
+    }
+    #rules-modal article{
+      width: min(100%, 480px);
+      box-sizing: border-box;
+      max-height: calc(100vh - 32px);
+      max-height: calc(100dvh - 32px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 0;
+      border-radius: 8px;
+      background-color: #DDD;
+      color: #333;
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+    @media (min-width: 768px){
+      #rules-modal article{
+        width: min(90vw, 900px);
+      }
+    }
+    #rules-header{
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      padding: 16px 20px 12px;
+      background-color: #DDD;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    }
+    #rules-title-row{
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    #rules-modal h2{
+      margin: 0;
+    }
+    #rules-content{
+      padding: 0 24px 24px;
+    }
+    #chart-controls{
+      margin: 12px 0;
+    }
+    #chart-range-selector{
+      display: block;
+      width: 100%;
+      height: auto;
+      touch-action: pan-y;
+      user-select: none;
+    }
+    #chart-range-selector .range-track{
+      fill: #BBB;
+    }
+    #chart-range-selector .range-window{
+      fill: rgba(68, 68, 68, 0.24);
+      stroke: #444;
+      stroke-width: 2;
+      cursor: grab;
+    }
+    #chart-range-selector .range-handle{
+      cursor: ew-resize;
+      outline: none;
+    }
+    #chart-range-selector .range-handle rect{
+      fill: #444;
+      stroke: #DDD;
+      stroke-width: 2;
+    }
+    #chart-range-selector .range-handle:focus rect{
+      stroke: #222;
+      stroke-width: 4;
+    }
+    #chart-range-values{
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.9em;
+    }
+    #population-chart{
+      display: block;
+      width: 100%;
+      height: auto;
+      margin: 12px 0 24px;
+      font: 12px sans-serif;
+    }
+    #population-chart .grid-line{
+      stroke: #BBB;
+      stroke-width: 1;
+    }
+    #population-chart .axis-line{
+      stroke: #333;
+      stroke-width: 2;
+    }
+    #population-chart .population-line{
+      fill: none;
+      stroke: #444;
+      stroke-width: 3;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    #population-chart .population-point{
+      fill: #444;
+    }
+    #population-chart text{
+      fill: #333;
+    }
+    #population-chart-value{
+      min-height: 1.5em;
+      margin: 8px 0;
+      color: #444;
+    }
+    #close-rules{
+      flex: 0 0 auto;
+      padding: 8px 16px;
+      border: 0;
+      border-radius: 4px;
+      background-color: #333;
+      color: #DDD;
+      font: inherit;
+      cursor: pointer;
+    }
     #load{
       display: none;
       padding: 5px;
@@ -88,12 +221,27 @@
 			background-color: #DDD;
       color: #333;
       z-index: 2; 
-      font-size: 2em;  
+			font-size: 1.2em;
+			border: 0;
       border-radius: 5px;
       opacity: 1;
       transition: 0.25s;
       cursor: pointer;
 		}  
+    #rules-button{
+      padding: 5px;
+      margin: 2px;
+      position: absolute;
+      top: 0;
+      right: 0;
+      background-color: #DDD;
+      color: #333;
+      z-index: 2;
+      font-size: 1.2em;
+      border: 0;
+      border-radius: 5px;
+      cursor: pointer;
+    }
     
     #start{   
       position: absolute;
@@ -145,8 +293,43 @@
 	</style>
   </head>
   <body>    
-  <div id="display"></div>  
+  <div id="rules-modal" role="presentation" hidden>
+    <article role="dialog" aria-modal="true" aria-labelledby="rules-title">
+      <header id="rules-header">
+        <div id="rules-title-row">
+          <h2 id="rules-title">Simulación</h2>
+          <button id="close-rules" type="button">Cerrar</button>
+        </div>
+        <div id="display">
+          <span id="iteration-display"></span>
+          <span id="population-display"></span>
+        </div>
+      </header>
+      <div id="rules-content">
+        <p>Es el Juego de la Vida de Conway, con una pequeña variación: pueden nacer células espontáneamente.</p> 
+        <h3>Evolución de la población</h3>
+        <p id="population-chart-value" aria-live="polite">Pasa el puntero por la gráfica para consultar la población de una iteración.</p>
+        <svg id="population-chart" viewBox="0 0 600 340" role="img" aria-labelledby="population-chart-title population-chart-description"></svg>
+        <div id="chart-controls" role="group" aria-label="Selector del intervalo del eje X">
+          <svg id="chart-range-selector" viewBox="0 0 600 64" role="group" aria-label="Ventana gráfica para seleccionar iteraciones"></svg>
+          <div id="chart-range-values">
+            <span>Desde: <output id="chart-x-min-value">0</output></span>
+            <span>Hasta: <output id="chart-x-max-value">25</output></span>
+          </div>
+        </div>
+        <h3>Reglas</h3>
+        <p>La simulación comienza con células vivas distribuidas al azar y cada célula considera sus ocho vecinas.</p>
+        <ul>
+          <li>Una célula viva sobrevive si tiene 2 o 3 vecinas vivas; de lo contrario, muere.</li>
+          <li>Una célula muerta nace si tiene exactamente 3 vecinas vivas.</li>
+          <li>Los bordes se conectan entre sí: al salir por un lado, se vuelve a entrar por el lado opuesto.</li>
+          <li>Además, una célula muerta puede nacer espontáneamente con una probabilidad aproximada de 1 entre 150&nbsp;000 por iteración.</li>
+        </ul>
+      </div>
+    </article>
+  </div>
 	<button id="load"> reload</button>
+  <button id="rules-button" type="button" aria-haspopup="dialog" aria-controls="rules-modal">Info</button>
 	<div id="start">
     <svg height="100" width="100">
       <polygon 
@@ -155,30 +338,32 @@
       />
     </svg>
   </div>
-	<script type="text/javascript" src="https://code.jquery.com/jquery-3.2.1.min.js"></script> 
-  <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/stats.js/16/Stats.min.js"></script>   
-  <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.4.2/pixi.min.js"></script>           
 	<script type="text/javascript">   
-    var stats = new Stats();
-    stats.showPanel(0); // 0: fps, 1: ms, 2: mb, 3+: custom
-    //$('body').append( stats.dom );
 	  var app = {
-      loadE: '<div id="loading"><div class="spinner"></div></div>', 
       loadOn: function(){
         app.loadOff();
-        $('body').append(app.loadE);
+        var loading = document.createElement('div');
+        loading.id = 'loading';
+        var spinner = document.createElement('div');
+        spinner.className = 'spinner';
+        loading.appendChild(spinner);
+        document.body.appendChild(loading);
       },
       loadOff: function(){   
-        $('#loading').remove(); 
+        var loading = document.getElementById('loading');
+        if(loading){
+          loading.remove();
+        }
       },
       getRndN: function (nstart,nEnd){
         return Math.round(Math.random()*nEnd)+nstart;
       },
-      deadColor:  0x333333,
-      aliveColor: 0xDDDDDD, 
-      lineColor:  0x444444, 
-      updateDisplay: function(html){
-        $('#display').html(html);
+      deadColor: '#333333',
+      aliveColor: '#DDDDDD',
+      lineColor: '#444444',
+      updateDisplay: function(iteration,population){
+        document.getElementById('iteration-display').textContent='N iter.: '+iteration;
+        document.getElementById('population-display').textContent='Pob: '+population;
       }, 
       nIter: 0,
       exe: function(){
@@ -187,15 +372,17 @@
 
         var w = window.innerWidth;
         var h = window.innerHeight;
-
-        var pixiApp = new PIXI.Application({
-          width:  w, 
-          height: h, 
-          backgroundColor: 0x333333, 
-          resolution: window.devicePixelRatio || 1,
-          antialias: true
-        });
-        document.body.appendChild(pixiApp.view); 
+        var resolution = window.devicePixelRatio || 1;
+        var canvas = document.createElement('canvas');
+        canvas.id = 'game-canvas';
+        canvas.width = Math.round(w * resolution);
+        canvas.height = Math.round(h * resolution);
+        document.body.appendChild(canvas);
+        var context = canvas.getContext('2d');
+        if(!context){
+          throw new Error('No se pudo crear el contexto Canvas 2D.');
+        }
+        context.scale(resolution,resolution);
 
         var wR = 12;
         var hR = 12;
@@ -204,62 +391,55 @@
         var matrix = [];
         for(var i=0; i<dx; i++) {
           matrix[i] = new Array(dy);
+          for(var y=0; y<dy; y++){
+            matrix[i][y] = {alive:false};
+          }
         } 
- 
-        for(var x=0; x<matrix.length; x++){ 
-          for(var y=0; y<matrix[0].length; y++){  
 
-            var container = new PIXI.Container();
-            container.alive=false
-            container.interactive = true;
-            function callBackClick(ev){
-              this.alive=!this.alive; 
-              if(this.alive){  
-                this.children[0].visible=false;
-                this.children[1].visible=true;
-              }else{ 
-                this.children[0].visible=true;
-                this.children[1].visible=false;
-              } 
-            } 
-            container.on('pointerdown',callBackClick); 
-            pixiApp.stage.addChild(container);
+        function renderGrid(){
+          context.fillStyle = app.deadColor;
+          context.fillRect(0,0,w,h);
+          context.fillStyle = app.aliveColor;
+          for(var x=0; x<matrix.length; x++){
+            for(var y=0; y<matrix[0].length; y++){
+              if(matrix[x][y].alive){
+                context.fillRect(x*wR,y*hR,wR,hR);
+              }
+            }
+          }
+          context.beginPath();
+          for(var gridX=0; gridX<=dx; gridX++){
+            context.moveTo(gridX*wR+0.5,0);
+            context.lineTo(gridX*wR+0.5,h);
+          }
+          for(var gridY=0; gridY<=dy; gridY++){
+            context.moveTo(0,gridY*hR+0.5);
+            context.lineTo(w,gridY*hR+0.5);
+          }
+          context.strokeStyle = app.lineColor;
+          context.lineWidth = 1;
+          context.stroke();
+        }
 
-            var graphics = undefined;
-            // Rectangle + line style 1
-            graphics = new PIXI.Graphics();   
-            graphics.lineStyle(1, app.lineColor, 1);
-            graphics.beginFill(app.deadColor);
-            graphics.drawRect(x*wR, y*hR, wR, hR);
-            graphics.endFill();  
-            container.addChild(graphics); 
-
-            graphics = new PIXI.Graphics();   
-            graphics.lineStyle(1, app.lineColor, 1);
-            graphics.beginFill(app.aliveColor);
-            graphics.drawRect(x*wR, y*hR, wR, hR);
-            graphics.endFill(); 
-            container.addChild(graphics); 
-
-            matrix[x][y]=container;   
-          } 
-        }   
+        canvas.addEventListener('pointerdown',function(event){
+          var bounds = canvas.getBoundingClientRect();
+          var x = Math.floor((event.clientX-bounds.left)*w/bounds.width/wR);
+          var y = Math.floor((event.clientY-bounds.top)*h/bounds.height/hR);
+          if(x>=0&&x<matrix.length&&y>=0&&y<matrix[0].length){
+            matrix[x][y].alive = !matrix[x][y].alive;
+            renderGrid();
+          }
+        });
 
         function rndAlive(){
           var n = 1.25;  
           for(var x=0; x<matrix.length; x++){ 
             for(var y=0; y<matrix[0].length; y++){  
-              matrix[x][y].alive=(app.getRndN(0,n)===0);  
-              if(matrix[x][y].alive){  
-                matrix[x][y].children[0].visible=false;
-                matrix[x][y].children[1].visible=true;
-              }else{ 
-                matrix[x][y].children[0].visible=true;
-                matrix[x][y].children[1].visible=false;
-              }   
+              matrix[x][y].alive=(app.getRndN(0,n)===0);
             }
           }           
-          app.nIter=0; 
+          app.nIter=0;
+          renderGrid();
         }
         rndAlive();
  
@@ -274,6 +454,261 @@
           } 
           return pob; 
         }
+
+        var populationHistory = [{
+          iteration: app.nIter,
+          population: countPob()
+        }];
+        var populationChartValue = document.getElementById('population-chart-value');
+        var chartRangeSelector = document.getElementById('chart-range-selector');
+        var chartMinOutput = document.getElementById('chart-x-min-value');
+        var chartMaxOutput = document.getElementById('chart-x-max-value');
+        var chartRangeMin = 0;
+        var chartRangeDomainMax = 25;
+        var chartRangeMax = 25;
+        var chartRangeFollowsLatest = true;
+        var chartCurrentYMax = 4;
+        var chartFocusedHandle = '';
+        var chartActiveDrag = '';
+        var chartDragStartIteration = 0;
+        var chartDragStartMin = 0;
+        var chartDragStartMax = 0;
+
+        function drawPopulationChart(){
+          var svg = document.getElementById('population-chart');
+          var width = 600;
+          var height = 340;
+          var left = 68;
+          var right = 24;
+          var top = 20;
+          var bottom = 58;
+          var plotWidth = width - left - right;
+          var plotHeight = height - top - bottom;
+          var lastSample = populationHistory[populationHistory.length - 1];
+          var newDomainMax = Math.max(25,lastSample.iteration);
+          if(newDomainMax>chartRangeDomainMax){
+            chartRangeDomainMax=newDomainMax;
+            if(chartRangeFollowsLatest){
+              chartRangeMax=chartRangeDomainMax;
+            }
+          }
+          chartRangeMin=Math.min(chartRangeMin,chartRangeMax-25);
+          var visibleSamples = [];
+          var maxPopulation = 0;
+          var parts = [];
+          var minIteration = chartRangeMin;
+          var maxIteration = chartRangeMax;
+
+          drawChartRangeSelector();
+
+          for(var i=0; i<populationHistory.length; i++){
+            var sample = populationHistory[i];
+            if(sample.iteration>=minIteration&&sample.iteration<=maxIteration){
+              visibleSamples.push(sample);
+              maxPopulation = Math.max(maxPopulation,sample.population);
+            }
+          }
+          var yMax = Math.max(4, Math.ceil(maxPopulation / 4) * 4);
+          chartCurrentYMax = yMax;
+          populationChartValue.textContent='Última muestra: iteración '+lastSample.iteration+' - población '+lastSample.population+'.';
+
+          parts.push('<title id="population-chart-title">Evolución de la población</title>');
+          parts.push('<desc id="population-chart-description">Número de células vivas según las iteraciones de la simulación.</desc>');
+
+          for(var tick=0; tick<=4; tick++){
+            var y = top + plotHeight - (tick / 4) * plotHeight;
+            var populationLabel = Math.round(yMax * tick / 4);
+            parts.push('<line class="grid-line" x1="'+left+'" y1="'+y+'" x2="'+(width-right)+'" y2="'+y+'"></line>');
+            parts.push('<text x="'+(left-8)+'" y="'+(y+4)+'" text-anchor="end">'+populationLabel+'</text>');
+          }
+
+          for(var xTick=0; xTick<=2; xTick++){
+            var iteration = Math.round(minIteration+(maxIteration-minIteration)*xTick/2);
+            var x = left + (xTick / 2) * plotWidth;
+            parts.push('<line class="grid-line" x1="'+x+'" y1="'+top+'" x2="'+x+'" y2="'+(top+plotHeight)+'"></line>');
+            parts.push('<text x="'+x+'" y="'+(top+plotHeight+20)+'" text-anchor="middle">'+iteration+'</text>');
+          }
+
+          var points = [];
+          for(var sampleIndex=0; sampleIndex<visibleSamples.length; sampleIndex++){
+            var point = visibleSamples[sampleIndex];
+            var pointX = left + (point.iteration-minIteration)/(maxIteration-minIteration)*plotWidth;
+            var pointY = top + plotHeight - point.population / yMax * plotHeight;
+            points.push(pointX+','+pointY);
+          }
+          parts.push('<line class="axis-line" x1="'+left+'" y1="'+top+'" x2="'+left+'" y2="'+(top+plotHeight)+'"></line>');
+          parts.push('<line class="axis-line" x1="'+left+'" y1="'+(top+plotHeight)+'" x2="'+(width-right)+'" y2="'+(top+plotHeight)+'"></line>');
+          parts.push('<polyline class="population-line" points="'+points.join(' ')+'"></polyline>');
+          parts.push('<circle id="population-chart-marker" class="population-point" r="5" visibility="hidden"></circle>');
+          if(visibleSamples.length===0){
+            parts.push('<text x="'+(left+plotWidth/2)+'" y="'+(top+plotHeight/2)+'" text-anchor="middle">Sin muestras en este intervalo</text>');
+          }
+          parts.push('<text x="'+(left+plotWidth/2)+'" y="'+(height-8)+'" text-anchor="middle">Iteraciones</text>');
+          parts.push('<text x="16" y="'+(top+plotHeight/2)+'" text-anchor="middle" transform="rotate(-90 16 '+(top+plotHeight/2)+')">Población</text>');
+          svg.innerHTML = parts.join('');
+        }
+
+        function showPopulationAtPointer(event){
+          var svg = document.getElementById('population-chart');
+          var bounds = svg.getBoundingClientRect();
+          var svgX = (event.clientX-bounds.left)*600/bounds.width;
+          var plotLeft = 68;
+          var plotRight = 576;
+          if(svgX<plotLeft||svgX>plotRight){
+            return;
+          }
+          var fraction = (svgX-plotLeft)/(plotRight-plotLeft);
+          var iteration = Math.round(chartRangeMin+(chartRangeMax-chartRangeMin)*fraction);
+          var lastSample = populationHistory[populationHistory.length-1];
+          if(iteration>lastSample.iteration){
+            populationChartValue.textContent='Aún no hay datos para la iteración '+iteration+'.';
+            return;
+          }
+          var sample = populationHistory[iteration];
+          var marker = svg.querySelector('#population-chart-marker');
+          var markerX = plotLeft+fraction*(plotRight-plotLeft);
+          var markerY = 282-sample.population/chartCurrentYMax*262;
+          marker.setAttribute('cx',markerX);
+          marker.setAttribute('cy',markerY);
+          marker.setAttribute('visibility','visible');
+          populationChartValue.textContent='Iteración '+sample.iteration+' - población: '+sample.population+'.';
+        }
+        var populationChart = document.getElementById('population-chart');
+        populationChart.addEventListener('pointermove',showPopulationAtPointer);
+        populationChart.addEventListener('pointerdown',showPopulationAtPointer);
+
+        function drawChartRangeSelector(){
+          var trackLeft = 24;
+          var trackRight = 576;
+          var trackWidth = trackRight-trackLeft;
+          var minX = trackLeft+chartRangeMin/chartRangeDomainMax*trackWidth;
+          var maxX = trackLeft+chartRangeMax/chartRangeDomainMax*trackWidth;
+          var minValueMax = Math.max(0,chartRangeMax-25);
+          var maxValueMin = Math.min(chartRangeDomainMax,chartRangeMin+25);
+          var parts = [];
+
+          chartMinOutput.textContent=chartRangeMin;
+          chartMaxOutput.textContent=chartRangeMax;
+          parts.push('<title>Selector de iteraciones</title>');
+          parts.push('<desc>Arrastra los extremos para cambiar el intervalo o arrastra la ventana para desplazarla.</desc>');
+          parts.push('<rect class="range-track" data-range-track="true" x="'+trackLeft+'" y="6" width="'+trackWidth+'" height="38" rx="4"></rect>');
+          parts.push('<rect class="range-window" data-range-window="true" x="'+minX+'" y="10" width="'+(maxX-minX)+'" height="30" rx="4"></rect>');
+          parts.push('<g class="range-handle" data-range-handle="min" role="slider" tabindex="0" aria-label="Iteración mínima" aria-valuemin="0" aria-valuemax="'+minValueMax+'" aria-valuenow="'+chartRangeMin+'" aria-valuetext="'+chartRangeMin+' iteraciones">');
+          parts.push('<rect x="'+(minX-9)+'" y="6" width="18" height="38" rx="4"></rect></g>');
+          parts.push('<g class="range-handle" data-range-handle="max" role="slider" tabindex="0" aria-label="Iteración máxima" aria-valuemin="'+maxValueMin+'" aria-valuemax="'+chartRangeDomainMax+'" aria-valuenow="'+chartRangeMax+'" aria-valuetext="'+chartRangeMax+' iteraciones">');
+          parts.push('<rect x="'+(maxX-9)+'" y="6" width="18" height="38" rx="4"></rect></g>');
+          chartRangeSelector.innerHTML=parts.join('');
+
+          if(chartFocusedHandle){
+            var focusedHandle = chartRangeSelector.querySelector('[data-range-handle="'+chartFocusedHandle+'"]');
+            if(focusedHandle){
+              focusedHandle.focus({preventScroll:true});
+            }
+          }
+        }
+
+        function getRangeTarget(target,selector){
+          while(target&&target!==chartRangeSelector){
+            if(target.matches&&target.matches(selector)){
+              return target;
+            }
+            target=target.parentNode;
+          }
+          return null;
+        }
+
+        function getRangeIteration(clientX){
+          var bounds = chartRangeSelector.getBoundingClientRect();
+          var svgX = (clientX-bounds.left)*600/bounds.width;
+          var fraction = Math.max(0,Math.min(1,(svgX-24)/552));
+          return Math.round(fraction*chartRangeDomainMax/25)*25;
+        }
+
+        function updateChartRange(iteration){
+          if(chartActiveDrag==='min'){
+            chartRangeMin=Math.max(0,Math.min(chartRangeMax-25,iteration));
+          }else if(chartActiveDrag==='max'){
+            chartRangeMax=Math.min(chartRangeDomainMax,Math.max(chartRangeMin+25,iteration));
+            chartRangeFollowsLatest=chartRangeMax===chartRangeDomainMax;
+          }else if(chartActiveDrag==='window'){
+            var rangeWidth = chartDragStartMax-chartDragStartMin;
+            var newMin = chartDragStartMin+iteration-chartDragStartIteration;
+            chartRangeMin=Math.max(0,Math.min(chartRangeDomainMax-rangeWidth,newMin));
+            chartRangeMax=chartRangeMin+rangeWidth;
+            chartRangeFollowsLatest=chartRangeMax===chartRangeDomainMax;
+          }
+          drawPopulationChart();
+        }
+
+        chartRangeSelector.addEventListener('focusin',function(event){
+          var handle = getRangeTarget(event.target,'[data-range-handle]');
+          if(handle){
+            chartFocusedHandle=handle.getAttribute('data-range-handle');
+          }
+        });
+        chartRangeSelector.addEventListener('pointerdown',function(event){
+          var handle = getRangeTarget(event.target,'[data-range-handle]');
+          var rangeWindow = getRangeTarget(event.target,'[data-range-window]');
+          var track = getRangeTarget(event.target,'[data-range-track]');
+          if(handle){
+            chartActiveDrag=handle.getAttribute('data-range-handle');
+          }else if(rangeWindow){
+            chartActiveDrag='window';
+          }else if(track){
+            var iteration = getRangeIteration(event.clientX);
+            chartActiveDrag=Math.abs(iteration-chartRangeMin)<=Math.abs(iteration-chartRangeMax) ? 'min' : 'max';
+          }else{
+            return;
+          }
+
+          if(chartActiveDrag!=='window'){
+            chartFocusedHandle=chartActiveDrag;
+          }
+          chartRangeSelector.setPointerCapture(event.pointerId);
+          if(chartActiveDrag==='window'){
+            chartDragStartIteration=getRangeIteration(event.clientX);
+            chartDragStartMin=chartRangeMin;
+            chartDragStartMax=chartRangeMax;
+          }else{
+            updateChartRange(getRangeIteration(event.clientX));
+          }
+          event.preventDefault();
+        });
+        chartRangeSelector.addEventListener('pointermove',function(event){
+          if(chartActiveDrag){
+            updateChartRange(getRangeIteration(event.clientX));
+          }
+        });
+        function stopChartRangeDrag(){
+          chartActiveDrag='';
+        }
+        chartRangeSelector.addEventListener('pointerup',stopChartRangeDrag);
+        chartRangeSelector.addEventListener('pointercancel',stopChartRangeDrag);
+        chartRangeSelector.addEventListener('keydown',function(event){
+          var handle = getRangeTarget(event.target,'[data-range-handle]');
+          if(!handle){
+            return;
+          }
+          var activeHandle = handle.getAttribute('data-range-handle');
+          var currentValue = activeHandle==='min' ? chartRangeMin : chartRangeMax;
+          var newValue = currentValue;
+          if(event.key==='ArrowLeft'||event.key==='ArrowDown'){
+            newValue-=25;
+          }else if(event.key==='ArrowRight'||event.key==='ArrowUp'){
+            newValue+=25;
+          }else if(event.key==='Home'){
+            newValue=activeHandle==='min' ? 0 : chartRangeMin+25;
+          }else if(event.key==='End'){
+            newValue=activeHandle==='min' ? chartRangeMax-25 : chartRangeDomainMax;
+          }else{
+            return;
+          }
+          event.preventDefault();
+          chartActiveDrag=activeHandle;
+          updateChartRange(newValue);
+          chartFocusedHandle=activeHandle;
+        });
+        drawPopulationChart();
  
         function deadOrAlive(){   
           var mtx = [];
@@ -331,47 +766,76 @@
               if(!matrix[x][y].alive){
                 matrix[x][y].alive=(app.getRndN(0,n)===0);
               }
-              if(matrix[x][y].alive){  
-                matrix[x][y].children[0].visible=false;
-                matrix[x][y].children[1].visible=true;
-              }else{ 
-                matrix[x][y].children[0].visible=true;
-                matrix[x][y].children[1].visible=false;
-              }
             }
           }
         } 
 
         var on = false;  
-        $('#start').on('click',function(event){ 
+        var startElement = document.getElementById('start');
+        var rulesModal = document.getElementById('rules-modal');
+        var rulesButton = document.getElementById('rules-button');
+        var closeRulesButton = document.getElementById('close-rules');
+        var loadButton = document.getElementById('load');
+
+        startElement.addEventListener('click',function(){
           on=true; 
-          $(this).remove();
+          startElement.remove();
         });
 
+        rulesButton.addEventListener('click',function(){
+          rulesModal.hidden=false;
+          closeRulesButton.focus();
+        });
+        function closeRules(){
+          rulesModal.hidden=true;
+          rulesButton.focus();
+        }
+        closeRulesButton.addEventListener('click',closeRules);
+        rulesModal.addEventListener('click',function(event){
+          if(event.target===rulesModal){
+            closeRules();
+          }
+        });
+        document.addEventListener('keydown',function(event){
+          if(event.key==='Escape'&&!rulesModal.hidden){
+            closeRules();
+          }
+        });
 
-        $(window).off('resize');
-        $(window).on('resize',function(){  
-          $('#load').css({
-            display: 'flex'
-          });
-        });  
+        window.addEventListener('resize',function(){
+          loadButton.style.display='flex';
+        });
 
-        $('#load').off('click');
-        $('#load').on('click',function(){  
+        loadButton.addEventListener('click',function(){
           app.loadOn();
           window.location.reload();   
         });   
 
-        pixiApp.ticker.maxFPS = 20;
-        pixiApp.ticker.add(function(){
-          var pob = countPob(); 
-          if(on){
-            deadOrAlive();  
-            app.nIter++;    
+        var previousFrameTime = 0;
+        function update(timestamp){
+          window.requestAnimationFrame(update);
+          if(timestamp-previousFrameTime<1000/20){
+            return;
           }
-          app.updateDisplay('<div>N iter.: '+app.nIter+' - Pob: '+pob+'</div>');
-          stats.update();
-        });  
+          previousFrameTime=timestamp;
+          if(on){
+            deadOrAlive();
+            app.nIter++;
+          }
+          var pob = countPob();
+          if(on){
+            populationHistory.push({
+              iteration: app.nIter,
+              population: pob
+            });
+            if(app.nIter%25===0){
+              drawPopulationChart();
+            }
+          }
+          app.updateDisplay(app.nIter,pob);
+          renderGrid();
+        }
+        window.requestAnimationFrame(update);
         
         app.loadOff();
         console.log('app exe end'); 
